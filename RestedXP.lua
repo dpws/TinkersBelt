@@ -37,7 +37,7 @@ end
 
 if not CreateFrame then return end -- offline test stops here
 
-local R = { pending = 0, quests = 0, npcs = 0, status = "not started" }
+local R = { pending = 0, quests = 0, npcs = 0, status = "not started", waiting = {} }
 ns.Rxp = R
 local rxp, qdb
 local map, list = {}, {}
@@ -99,10 +99,12 @@ local function NpcByName(name)
 		if loc then
 			Add(name, loc)
 			done["N" .. name] = true
+			R.waiting[name] = nil
 			R.npcs = R.npcs + 1
 			return true
 		end
 	end
+	R.waiting[name] = ids[1]
 	return false
 end
 
@@ -159,37 +161,34 @@ local function Step(step)
 end
 
 -- the whole guide, a few steps per tick (hundreds of lookups); names the game is still loading are retried
+-- names the game hasn't sent yet are asked again every few seconds (it answers a request after a moment;
+-- RestedXP itself asks at most every 1.5s), for about a minute
 local scan
-local function Scan()
-	local guide = rxp.currentGuide
-	if not guide or not guide.steps then return end
+local function Scan(steps, round)
+	steps = steps or (rxp.currentGuide and rxp.currentGuide.steps)
+	if not steps then return end
+	round = round or 1
 	if scan then scan:Cancel() end
-	local i, pending, rounds = 1, {}, 0
+	if round == 1 then wipe(R.waiting) end
+	local i, pending = 1, {}
 	scan = C_Timer.NewTicker(0.1, function(self)
 		local n = 0
-		while i <= #guide.steps and n < 15 do
-			local okStep, ok = pcall(Step, guide.steps[i])
-			if okStep and not ok then pending[#pending + 1] = i end
+		while i <= #steps and n < 15 do
+			local okStep, ok = pcall(Step, steps[i])
+			if okStep and not ok then pending[#pending + 1] = steps[i] end
 			i, n = i + 1, n + 1
 		end
-		if i > #guide.steps then
-			R.pending = #pending
-			if R.dirty then
-				list, R.dirty = ns.RxpPairs(map), false
-				-- redraw with the new names (the current step box only redraws when its revision changes)
-				local state = rxp.v2 and rxp.v2.state
-				if state then state.activeStepRenderRevision = (state.activeStepRenderRevision or 0) + 1 end
-				rxp.updateStepText = true
-			end
-			rounds = rounds + 1
-			if #pending == 0 or rounds > 10 then self:Cancel(); scan = nil; return end
-			-- another pass over the steps still waiting for names
-			local again = pending
-			pending, i = {}, 1
-			local steps = {}
-			for _, k in ipairs(again) do steps[#steps + 1] = guide.steps[k] end
-			guide = { steps = steps }
+		if i <= #steps then return end
+		self:Cancel(); scan = nil
+		R.pending = #pending
+		if R.dirty then
+			list, R.dirty = ns.RxpPairs(map), false
+			-- redraw with the new names (the current step box only redraws when its revision changes)
+			local state = rxp.v2 and rxp.v2.state
+			if state then state.activeStepRenderRevision = (state.activeStepRenderRevision or 0) + 1 end
+			rxp.updateStepText = true
 		end
+		if #pending > 0 and round < 30 then C_Timer.After(2, function() Scan(pending, round + 1) end) end
 	end)
 end
 
@@ -218,6 +217,11 @@ local function Hook()
 	if type(rxp.LoadGuide) == "function" then hooksecurefunc(rxp, "LoadGuide", function() C_Timer.After(1, Scan) end) end
 	R.status = "on" .. (qdb and "" or " (no Questie: NPC names stay English)")
 	C_Timer.After(2, Scan)
+	-- an NPC you meet is in the game's memory from then on: try the waiting names again
+	local ev = CreateFrame("Frame")
+	ev:RegisterEvent("UPDATE_MOUSEOVER_UNIT")
+	ev:RegisterEvent("PLAYER_TARGET_CHANGED")
+	ev:SetScript("OnEvent", function() if not scan and next(R.waiting) then Scan() end end)
 end
 
 table.insert(ns.loginHooks, function()
@@ -231,4 +235,7 @@ ns.slashCommands = ns.slashCommands or {}
 ns.slashCommands.rxp = function()
 	print(("Tinker's Belt RestedXP: %s, on=%s, quests %d, NPCs %d, names %d, steps waiting %d"):format(R.status,
 		tostring(ns.On("rxp")), R.quests, R.npcs, #list, R.pending))
+	local w = {}
+	for name, id in pairs(R.waiting) do w[#w + 1] = ("%s (%s)"):format(name, tostring(id)) end
+	if #w > 0 then print("  waiting for the game: " .. table.concat(w, ", ")) end
 end
