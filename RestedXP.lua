@@ -13,8 +13,10 @@ function ns.RxpReplace(text, pairs)
 			local i, j = text:find(en, from, true)
 			if not i then break end
 			local before, after = text:sub(i - 1, i - 1), text:sub(j + 1, j + 1)
-			local colour = i > 10 and text:sub(i - 10, i - 1):find("^|c%x%x%x%x%x%x%x%x$") -- |cffRRGGBB right before
-			if (i == 1 or colour or not before:find("%w")) and not after:find("%w") then
+			-- right after a colour code (|cffRRGGBB), an icon (|t), a link (|h) or a colour end (|r): a word start
+			local code = (i > 10 and text:sub(i - 10, i - 1):find("^|c%x%x%x%x%x%x%x%x$"))
+				or (i > 2 and text:sub(i - 2, i - 2) == "|" and before:find("[trh]"))
+			if (i == 1 or code or not before:find("%w")) and not after:find("%w") then
 				text = text:sub(1, i - 1) .. loc .. text:sub(j + 1)
 				from = i + #loc
 			else
@@ -140,7 +142,10 @@ local function Scan()
 			R.pending = #pending
 			if R.dirty then
 				list, R.dirty = ns.RxpPairs(map), false
-				rxp.updateStepText = true -- redraw with the new names
+				-- redraw with the new names (the current step box only redraws when its revision changes)
+				local state = rxp.v2 and rxp.v2.state
+				if state then state.activeStepRenderRevision = (state.activeStepRenderRevision or 0) + 1 end
+				rxp.updateStepText = true
 			end
 			rounds = rounds + 1
 			if #pending == 0 or rounds > 10 then self:Cancel(); scan = nil; return end

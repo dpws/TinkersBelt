@@ -20,6 +20,8 @@ check("accept + quest", R("Accept Goblin Sponsorship"), "Возьмите Гоб
 check("whole words only", R("Korrak the Bloodrager and Kor"), "Korrak the Bloodrager and Кор")
 check("every occurrence", R("Kor, Kor"), "Кор, Кор")
 check("already translated text stays", R("Сдать задание [Гоблинская поддержка]"), "Сдать задание [Гоблинская поддержка]")
+check("after an icon", R("|Tinterface/chatbubble:20|tTalk to |cff00ff25Kor|r"), "|Tinterface/chatbubble:20|tПоговорите с |cff00ff25Кор|r")
+check("after a colour end", R("|cffffffff|rTurn in X"), "|cffffffff|rСдайте X")
 check("longest first", ns.RxpPairs({ a = "1", abc = "2" })[1][1], "abc")
 
 print("rxp: " .. passed .. " passed")
