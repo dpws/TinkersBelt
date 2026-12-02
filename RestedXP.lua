@@ -51,6 +51,19 @@ function ns.RxpSpans(text)
 	return spans
 end
 
+-- the name itself, then its singular forms ("Basilisks", "Remedies", "Medicine Men", "Wolves")
+function ns.RxpSingulars(name)
+	local out, seen = {}, {}
+	local function add(v) if v ~= "" and not seen[v] then seen[v] = true; out[#out + 1] = v end end
+	add(name)
+	add((name:gsub("ies$", "y")))
+	add((name:gsub("ves$", "f")))
+	add((name:gsub("([sxz])es$", "%1"))) add((name:gsub("ches$", "ch"))) add((name:gsub("shes$", "sh")))
+	add((name:gsub("Men$", "Man"))) add((name:gsub("men$", "man")))
+	add((name:gsub("s$", "")))
+	return out
+end
+
 if not CreateFrame then return end -- offline test stops here
 
 local R = { pending = 0, quests = 0, npcs = 0, status = "not started", waiting = {} }
@@ -152,7 +165,8 @@ end
 local function NpcByName(name)
 	if type(name) ~= "string" or name == "" or map[name] or done["N" .. name] then return true end
 	if not english then return false end -- index still building: next pass
-	local ids = english[name]
+	local ids
+	for _, cand in ipairs(ns.RxpSingulars(name)) do ids = ids or english[cand] end -- "Basilisks" -> "Basilisk"
 	if not ids or not ids[1] then done["N" .. name] = true; return true end -- not an NPC (quest name, tip...)
 	for _, nid in ipairs(ids) do
 		local loc = NpcName(nid)
@@ -190,7 +204,7 @@ end
 local function ItemByName(name)
 	if type(name) ~= "string" or name == "" or map[name] or done["I" .. name] then return true end
 	if not englishItems then return false end
-	for _, cand in ipairs({ name, (name:gsub("ies$", "y")), (name:gsub("es$", "")), (name:gsub("s$", "")) }) do
+	for _, cand in ipairs(ns.RxpSingulars(name)) do
 		local ids = englishItems[cand]
 		if ids and ids[1] then
 			if not ItemById(ids[1], name) then return false end
@@ -201,6 +215,16 @@ local function ItemByName(name)
 	end
 	done["I" .. name] = true -- not an item Questie knows
 	return true
+end
+
+-- objects (chests, crates...): only Questie knows their translated names
+local objectDB, englishObjects
+local function ObjectByName(name, en)
+	if map[name] then return end
+	for _, id in ipairs(englishObjects[en] or {}) do
+		local loc = objectDB.Get(id, "name")
+		if type(loc) == "string" and loc ~= en then Add(name, loc); return end
+	end
 end
 
 -- a run of words that could be a name: starts with a capital, every word capitalised except of/the/and
@@ -244,8 +268,11 @@ local function Step(step)
 				for _, span in ipairs(ns.RxpSpans(t)) do
 					if zones and zones[span] then Add(span, zones[span]) end
 					if Capital(span) then
-						if english and english[span] then ok = NpcByName(span) and ok end
-						if englishItems and englishItems[span] then ok = ItemByName(span) and ok end
+						for _, cand in ipairs(ns.RxpSingulars(span)) do
+							if english and english[cand] then ok = NpcByName(span) and ok; break end
+							if englishItems and englishItems[cand] then ok = ItemByName(span) and ok; break end
+							if englishObjects and englishObjects[cand] then ObjectByName(span, cand); break end
+						end
 					end
 				end
 			end
@@ -323,6 +350,11 @@ local function Hook()
 	if db and type(db.GetRaw) == "function" and type(db.Get) == "function" and type(db.GetAllIds) == "function" then
 		npcDB = db
 		BuildIndex(db, function(index) english = index end)
+	end
+	local odb = LibQuestieDB and LibQuestieDB.Object
+	if odb and type(odb.GetRaw) == "function" and type(odb.Get) == "function" and type(odb.GetAllIds) == "function" then
+		objectDB = odb
+		BuildIndex(odb, function(index) englishObjects = index end)
 	end
 	local idb = LibQuestieDB and LibQuestieDB.Item
 	if idb and type(idb.GetRaw) == "function" and type(idb.Get) == "function" and type(idb.GetAllIds) == "function" then

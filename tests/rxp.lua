@@ -30,4 +30,11 @@ check("place name found in a line", spans["Booty Bay"], true)
 check("punctuation trimmed", spans["Bay"], true)
 check("five words at most", spans["Set your Hearthstone to Booty Bay"], nil)
 
+local function has(list, v) for _, x in ipairs(list) do if x == v then return true end end return false end
+check("plural -s", has(ns.RxpSingulars("Stone Maw Basilisks"), "Stone Maw Basilisk"), true)
+check("plural -ies", has(ns.RxpSingulars("Jungle Remedies"), "Jungle Remedy"), true)
+check("plural Men", has(ns.RxpSingulars("Kurzen Medicine Men"), "Kurzen Medicine Man"), true)
+check("plural -ves", has(ns.RxpSingulars("Wolves"), "Wolf"), true)
+check("name itself first", ns.RxpSingulars("Glyx")[1], "Glyx")
+
 print("rxp: " .. passed .. " passed")
