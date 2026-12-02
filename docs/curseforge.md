@@ -7,7 +7,8 @@ Small quality-of-life tools for **World of Warcraft: Forever**. Type `/tb` in ga
 - **Macro builder**: build macros from blocks and switches with a live preview, start from templates or a curated set for your class, pick spells from your spellbook, and open your existing macros as blocks.
 - **Movable panels**: unlock to drag any panel, with a grid and live snapping; snapped panels stay on their line when they change size.
 - **Feature switches**: turn each tool on or off right in the settings list.
-- **PvP**: your score against each enemy player, per character and across all your characters, kill announcements and sounds, and a list of nearby enemies.
+- **PvP**: your score against each enemy player, per character and across all your characters, kill announcements and sounds, and a list of nearby enemies (click to target).
+- **RestedXP guides in your language**: quest, NPC, mob, item and place names from the game, plus common phrases (works with Questie).
 - **Friendly names**: clean class-coloured labels instead of nameplates, plus a clickable nearby allies list (right-click casts the buff you choose).
 - **Auto restock**: buys reagents at vendors within a gold limit.
 - **Bag Cleaner**: when your bags are full, lists the cheapest stacks to delete with a click; right-click protects an item.

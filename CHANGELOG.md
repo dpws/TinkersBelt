@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.9 - 2026-12-02
+
+### New
+- RestedXP guides in your game's language: quest, NPC, mob, item and place names come from the game (with Questie for NPCs, items and objects), plus the common action words and phrases. Settings > RestedXP guides; /tb rxp shows the status.
+- Click a player in the nearby enemies list to target them.
+
+### Changed
+- Nearby enemies list looks like the nearby allies list: rounded rows, a close button, height that follows the list.
+- Levels in both nearby lists are coloured by difficulty, like the game's own.
+
+### Removed
+- The Sap timer above sapped enemies.
+
 ## 0.4.8 - 2026-11-22
 
 ### Changed
