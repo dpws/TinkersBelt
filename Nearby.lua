@@ -39,6 +39,14 @@ local myFaction
 
 local function Settings() return ns.adb.nearby end
 
+-- a level coloured like the game's own (grey = far below you ... red = far above, "??" = skull level)
+function ns.LevelText(level)
+	if type(level) ~= "number" or level <= 0 then return "|cffff2020??|r" end
+	local c = GetCreatureDifficultyColor and GetCreatureDifficultyColor(level)
+	if not c then return tostring(level) end
+	return ("|cff%02x%02x%02x%d|r"):format(c.r * 255, c.g * 255, c.b * 255, level)
+end
+
 local function Alert(guid, e)
 	local s = Settings()
 	local score = ns.adb.pvp[guid]
@@ -77,9 +85,8 @@ local function Refresh()
 		local e = items[i]
 		if e then
 			local color = e.class and RAID_CLASS_COLORS[e.class]
-			local lvl = (e.level and e.level > 0) and e.level or "??"
 			local score = ns.adb.pvp[e.guid]
-			row.left:SetText((Loc["|cff8c96a3%s|r %s"]):format(lvl, e.name or "?"))
+			row.left:SetText(ns.LevelText(e.level) .. " " .. (e.name or "?"))
 			if color then row.left:SetTextColor(color.r, color.g, color.b) else row.left:SetTextColor(1, 1, 1) end
 			row.right:SetText((score and (ns.PvpScoreText(score) .. "  ") or "") .. (Loc["%ds"]):format(now - e.seen))
 		end

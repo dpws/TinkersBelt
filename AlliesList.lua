@@ -178,8 +178,7 @@ local function Update()
 		r.entry = e
 		if e then
 			local color = RAID_CLASS_COLORS[e.class]
-			local lvl = (e.level and not Secret(e.level) and e.level > 0) and e.level or "??"
-			r.name:SetText((Loc["|cff8c96a3%s|r %s"]):format(lvl, e.full))
+			r.name:SetText(ns.LevelText(not Secret(e.level) and e.level or nil) .. " " .. e.full)
 			if color then r.name:SetTextColor(color.r, color.g, color.b) end
 			r.tags:SetText((e.friend and Loc["|cff6dcfc4<3|r "] or "") .. (e.sameGuild and Loc["|cff4dcc66G|r"] or ""))
 			r.range:SetText(ns.AllyRangeText(e.range))
