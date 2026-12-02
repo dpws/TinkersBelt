@@ -94,4 +94,16 @@ do
 	check("no buttons: every need is an icon", #extra == 2)
 end
 
+-- casting an aura remembers it
+do
+	local entries = {
+		{ def = { key = "aura", self = true, remember = true }, known = { "Devotion Aura", "Retribution Aura" } },
+		{ def = { key = "blessing", remember = true }, known = { "Blessing of Might" } },
+	}
+	local last = {}
+	check("aura cast remembered", ns.BuffRememberCast(entries, last, "Retribution Aura") == "aura" and last.aura == "Retribution Aura")
+	check("blessing is per member, not here", ns.BuffRememberCast(entries, last, "Blessing of Might") == nil and last.blessing == nil)
+	check("other spells ignored", ns.BuffRememberCast(entries, last, "Holy Light") == nil and last.aura == "Retribution Aura")
+end
+
 print("buffs: " .. passed .. " passed")

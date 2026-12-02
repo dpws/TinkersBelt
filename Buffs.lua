@@ -165,6 +165,18 @@ function ns.BuffCombatView(buttons, needs, readable)
 	return per, extra
 end
 
+-- you cast `spell`: remember it as your choice for its entry (aura, armor, aspect) - the cast itself, so it works
+-- in combat and when the game hides who put an aura on you. entries = B.entries, last = saved choices; returns the key
+function ns.BuffRememberCast(entries, last, spell)
+	for _, e in ipairs(entries) do
+		if e.def.remember and e.def.self then
+			for _, n in ipairs(e.known) do
+				if n == spell then last[e.def.key] = n; return e.def.key end
+			end
+		end
+	end
+end
+
 if not CreateFrame then return end -- offline test stops here
 
 -- what to /cast for a buff `name` on a target of `level`: the plain name (= your highest rank), or
@@ -849,8 +861,11 @@ table.insert(ns.loginHooks, function()
 	local ev = CreateFrame("Frame")
 	ev:RegisterEvent("SPELLS_CHANGED")
 	ev:RegisterEvent("PLAYER_REGEN_DISABLED")
-	ev:SetScript("OnEvent", function(_, event)
-		if event == "SPELLS_CHANGED" then
+	ev:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
+	ev:SetScript("OnEvent", function(_, event, _, _, spellID)
+		if event == "UNIT_SPELLCAST_SUCCEEDED" then
+			if spellID and not Secret(spellID) then ns.BuffRememberCast(B.entries, s.last, SpellName(spellID)) end
+		elseif event == "SPELLS_CHANGED" then
 			B.Reload()
 		elseif s.enabled and B.selfMissing and #B.selfMissing > 0 then
 			ns.Notify(Loc["Entering combat without "] .. table.concat(B.selfMissing, ", "), s.sound)
