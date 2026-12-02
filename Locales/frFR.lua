@@ -315,7 +315,6 @@ L["Right-click: remove the totem that's down"] = "Clic droit : retirer le totem 
 L["Rogue"] = "Voleur"
 L["Rows"] = "Lignes"
 L["Sap / Pick Pocket icons on nameplates and opener weapon sets."] = "Icônes Assommer / Vol à la tire sur les barres d'info et ensembles d'armes d'ouverture."
-L["Sap timer on sapped enemies"] = "Minuteur d'Assommer sur les ennemis assommés"
 L["Save"] = "Enregistrer"
 L["Save / manage..."] = "Enregistrer / gérer..."
 L["Save Opener and Fight weapons. Click a button to swap (works in combat). Teal = worn."] = "Enregistrez les armes d'Ouverture et de Combat. Cliquez un bouton pour changer (même en combat). Turquoise = équipé."

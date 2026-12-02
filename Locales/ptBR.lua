@@ -315,7 +315,6 @@ L["Right-click: remove the totem that's down"] = "Clique direito: remover o tote
 L["Rogue"] = "Ladino"
 L["Rows"] = "Linhas"
 L["Sap / Pick Pocket icons on nameplates and opener weapon sets."] = "Ícones de Aturdir / Bater Carteira nas placas de identificação e conjuntos de armas de abertura."
-L["Sap timer on sapped enemies"] = "Timer de Aturdir em inimigos aturdidos"
 L["Save"] = "Salvar"
 L["Save / manage..."] = "Salvar / gerenciar..."
 L["Save Opener and Fight weapons. Click a button to swap (works in combat). Teal = worn."] = "Salve as armas de Abertura e Luta. Clique num botão para trocar (funciona em combate). Verde-azulado = equipadas."

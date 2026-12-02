@@ -315,7 +315,6 @@
 "Rogue"
 "Rows"
 "Sap / Pick Pocket icons on nameplates and opener weapon sets."
-"Sap timer on sapped enemies"
 "Save"
 "Save / manage..."
 "Save Opener and Fight weapons. Click a button to swap (works in combat). Teal = worn."

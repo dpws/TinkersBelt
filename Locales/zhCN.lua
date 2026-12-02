@@ -315,7 +315,6 @@ L["Right-click: remove the totem that's down"] = "右键：移除已放下的图
 L["Rogue"] = "潜行者"
 L["Rows"] = "行数"
 L["Sap / Pick Pocket icons on nameplates and opener weapon sets."] = "姓名板上的闷棍/搜索图标，以及起手武器套装。"
-L["Sap timer on sapped enemies"] = "被闷棍敌人的闷棍计时"
 L["Save"] = "保存"
 L["Save / manage..."] = "保存/管理..."
 L["Save Opener and Fight weapons. Click a button to swap (works in combat). Teal = worn."] = "保存起手和战斗武器。点击按钮切换（战斗中可用）。青色 = 已装备。"

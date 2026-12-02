@@ -315,7 +315,6 @@ L["Right-click: remove the totem that's down"] = "ПКМ: убрать пост�
 L["Rogue"] = "Разбойник"
 L["Rows"] = "Строки"
 L["Sap / Pick Pocket icons on nameplates and opener weapon sets."] = "Значки Ошеломления / Обшаривания карманов на индикаторах и наборы оружия для начала боя."
-L["Sap timer on sapped enemies"] = "Таймер Ошеломления на ошеломлённых"
 L["Save"] = "Сохранить"
 L["Save / manage..."] = "Сохранить / управлять..."
 L["Save Opener and Fight weapons. Click a button to swap (works in combat). Teal = worn."] = "Сохраните оружие для начала и для боя. Щелчок по кнопке меняет его (работает в бою). Бирюзовый = надето."

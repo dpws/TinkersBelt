@@ -316,7 +316,6 @@ L["Right-click: remove the totem that's down"] = "Clic derecho: quitar el tótem
 L["Rogue"] = "Pícaro"
 L["Rows"] = "Filas"
 L["Sap / Pick Pocket icons on nameplates and opener weapon sets."] = "Iconos de Aporrear / Robar en las placas de nombre y conjuntos de armas de apertura."
-L["Sap timer on sapped enemies"] = "Temporizador de Aporrear en enemigos aporreados"
 L["Save"] = "Guardar"
 L["Save / manage..."] = "Guardar / gestionar..."
 L["Save Opener and Fight weapons. Click a button to swap (works in combat). Teal = worn."] = "Guarda armas de Apertura y Combate. Clic en un botón para cambiarlas (funciona en combate). Turquesa = equipadas."

@@ -315,7 +315,6 @@ L["Right-click: remove the totem that's down"] = "오른쪽 클릭: 설치된 �
 L["Rogue"] = "도적"
 L["Rows"] = "줄 수"
 L["Sap / Pick Pocket icons on nameplates and opener weapon sets."] = "이름표에 기절시키기 / 훔치기 아이콘, 선제공격 무기 세트."
-L["Sap timer on sapped enemies"] = "기절시킨 적에 기절시키기 타이머"
 L["Save"] = "저장"
 L["Save / manage..."] = "저장 / 관리..."
 L["Save Opener and Fight weapons. Click a button to swap (works in combat). Teal = worn."] = "선제공격과 전투 무기 저장. 버튼 클릭으로 교체 (전투 중 가능). 청록 = 착용 중."

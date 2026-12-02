@@ -19,7 +19,7 @@ Small quality-of-life tools for **World of Warcraft: Forever**. Type `/tb` in ga
 - Poison bar with reminders, and poisons kept stocked and crafted
 - Combo, energy and Slice and Dice bars, cooldown icons
 - One-click lockbox opening
-- Sap / Pick Pocket icons, a Sap timer on sapped enemies, and opener weapon sets
+- Sap / Pick Pocket icons and opener weapon sets
 
 ## Shamans
 - Weapon imbue bar with reminders

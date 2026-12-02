@@ -315,7 +315,6 @@ L["Right-click: remove the totem that's down"] = "Rechtsklick: gesetztes Totem e
 L["Rogue"] = "Schurke"
 L["Rows"] = "Zeilen"
 L["Sap / Pick Pocket icons on nameplates and opener weapon sets."] = "Kopfnuss-/Taschendiebstahl-Symbole auf Namensplaketten und Eröffner-Waffensets."
-L["Sap timer on sapped enemies"] = "Kopfnuss-Timer auf betäubten Feinden"
 L["Save"] = "Speichern"
 L["Save / manage..."] = "Speichern / verwalten..."
 L["Save Opener and Fight weapons. Click a button to swap (works in combat). Teal = worn."] = "Eröffner- und Kampfwaffen speichern. Klick auf eine Taste wechselt (auch im Kampf). Türkis = angelegt."
