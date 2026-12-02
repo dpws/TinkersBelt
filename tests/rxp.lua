@@ -1,0 +1,25 @@
+-- Offline test for the RestedXP text rewrite. Run: luajit tests/rxp.lua
+local ns = { loginHooks = {} }
+assert(loadfile("RestedXP.lua"))("TinkersBelt", ns)
+
+local passed = 0
+local function check(name, got, want)
+	if got ~= want then print(("FAIL: %s\n  got:  %s\n  want: %s"):format(name, tostring(got), tostring(want))); os.exit(1) end
+	passed = passed + 1
+end
+
+local pairs_ = ns.RxpPairs({
+	["Talk to"] = "Поговорите с", ["Turn in"] = "Сдайте", ["Accept"] = "Возьмите",
+	["Goblin Sponsorship"] = "Гоблинская поддержка", ["Wharfmaster Lozgil"] = "Начальник пристани Лозгил",
+	["Kor"] = "Кор",
+})
+local R = function(t) return ns.RxpReplace(t, pairs_) end
+check("npc in colour code", R("Talk to |cff00ff25Wharfmaster Lozgil|r"), "Поговорите с |cff00ff25Начальник пристани Лозгил|r")
+check("turn in + quest", R("Turn in Goblin Sponsorship"), "Сдайте Гоблинская поддержка")
+check("accept + quest", R("Accept Goblin Sponsorship"), "Возьмите Гоблинская поддержка")
+check("whole words only", R("Korrak the Bloodrager and Kor"), "Korrak the Bloodrager and Кор")
+check("every occurrence", R("Kor, Kor"), "Кор, Кор")
+check("already translated text stays", R("Сдать задание [Гоблинская поддержка]"), "Сдать задание [Гоблинская поддержка]")
+check("longest first", ns.RxpPairs({ a = "1", abc = "2" })[1][1], "abc")
+
+print("rxp: " .. passed .. " passed")

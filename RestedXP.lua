@@ -1,0 +1,189 @@
+local _, ns = ...
+local Loc = ns.L or setmetatable({}, { __index = function(_, k) return k end })
+
+-- RestedXP guides in your game's language: quest, NPC and mob names from the game itself (by ID, so they match
+-- this client), plus the guide's common action words. RestedXP is not changed: its text is rewritten as shown.
+
+-- replace every whole-word occurrence of each pair's English text (longest first, so "Turn in X" beats "X")
+-- pairs = { { en, loc }, ... } sorted longest first; whole word = no ASCII letter/digit right before or after
+function ns.RxpReplace(text, pairs)
+	for _, p in ipairs(pairs) do
+		local en, loc, from = p[1], p[2], 1
+		while true do
+			local i, j = text:find(en, from, true)
+			if not i then break end
+			local before, after = text:sub(i - 1, i - 1), text:sub(j + 1, j + 1)
+			local colour = i > 10 and text:sub(i - 10, i - 1):find("^|c%x%x%x%x%x%x%x%x$") -- |cffRRGGBB right before
+			if (i == 1 or colour or not before:find("%w")) and not after:find("%w") then
+				text = text:sub(1, i - 1) .. loc .. text:sub(j + 1)
+				from = i + #loc
+			else
+				from = j + 1
+			end
+		end
+	end
+	return text
+end
+
+-- map { en = loc } -> pairs sorted longest English first
+function ns.RxpPairs(map)
+	local pairs_ = {}
+	for en, loc in pairs(map) do pairs_[#pairs_ + 1] = { en, loc } end
+	table.sort(pairs_, function(a, b) return #a[1] > #b[1] end)
+	return pairs_
+end
+
+if not CreateFrame then return end -- offline test stops here
+
+local R = { pending = 0, quests = 0, npcs = 0, status = "not started" }
+ns.Rxp = R
+local rxp, qdb
+local map, list = {}, {}
+local done = {} -- quest/npc ids already translated: "q123" / "n456"
+
+-- the guides' action words (English -> this addon's language); read at hook time, after the language is set
+local function Words()
+	return { ["Talk to"] = Loc["Talk to"], ["Accept"] = Loc["Accept"], ["Turn in"] = Loc["Turn in"], ["Kill"] = Loc["Kill"],
+		["Loot"] = Loc["Loot"], ["Buy"] = Loc["Buy"], ["Complete"] = Loc["Complete"], ["Fly to"] = Loc["Fly to"],
+		["Set your Hearthstone to"] = Loc["Set your Hearthstone to"] }
+end
+
+local function Secret(v) return issecretvalue and issecretvalue(v) end
+local function Add(en, loc)
+	if type(en) ~= "string" or type(loc) ~= "string" or Secret(loc) or en == "" or loc == "" or en == loc then return end
+	if map[en] ~= loc then map[en] = loc; R.dirty = true end
+end
+
+local function QuestTitle(id)
+	local t = C_QuestLog.GetTitleForQuestID and C_QuestLog.GetTitleForQuestID(id)
+	if (not t or t == "") and C_QuestLog.RequestLoadQuestByID then C_QuestLog.RequestLoadQuestByID(id) end
+	return t ~= "" and t or nil
+end
+local function NpcName(id) return rxp.GetNpcName and rxp.GetNpcName(id) end
+
+-- English name of the quest from the guide's own line ("Accept Goblin Sponsorship")
+local function GuideQuestName(text)
+	if type(text) ~= "string" then return nil end
+	text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("^[%s>]+", ""):gsub("%s+$", "")
+	for _, w in ipairs({ "Accept", "Turn in", "Complete" }) do
+		local rest = text:match("^" .. w .. " (.+)$")
+		if rest then return rest end
+	end
+end
+
+-- one NPC by ID: English name from Questie, local name from the game; returns false while the game is still loading it
+local function Npc(id, fallbackEn)
+	if done["n" .. id] then return true end
+	local loc = NpcName(id)
+	if not loc then return false end
+	local en = qdb and qdb.QueryNPCSingle and qdb.QueryNPCSingle(id, "name")
+	if type(en) ~= "string" or en == loc then en = fallbackEn end
+	Add(en, loc)
+	done["n" .. id] = true
+	R.npcs = R.npcs + 1
+	return true
+end
+
+-- every quest in one step, and the NPCs that give, take or are killed for them
+local function Step(step)
+	local ok = true
+	local targets = {}
+	for _, e in ipairs(step.elements or {}) do
+		for _, n in ipairs(e.targets or {}) do targets[#targets + 1] = n end
+	end
+	for _, e in ipairs(step.elements or {}) do
+		local id = e.questId
+		if type(id) == "number" and (e.tag == "accept" or e.tag == "turnin" or e.tag == "complete") then
+			if not done["q" .. id] then
+				local loc = QuestTitle(id)
+				if loc then
+					local quest = qdb and qdb.GetQuest and qdb.GetQuest(id)
+					if quest and quest.name ~= loc then Add(quest.name, loc) end
+					Add(GuideQuestName(e.text), loc)
+					done["q" .. id] = true
+					R.quests = R.quests + 1
+				else
+					ok = false
+				end
+			end
+			local quest = qdb and qdb.GetQuest and qdb.GetQuest(id)
+			if quest then
+				local npcs = (e.tag == "accept" and quest.Starts and quest.Starts.NPC)
+					or (e.tag == "turnin" and quest.Finisher and quest.Finisher.NPC) or nil
+				-- the step's one .target name is that NPC's English name when Questie's is already translated
+				local only = (npcs and #npcs == 1 and #targets == 1) and targets[1] or nil
+				for _, nid in ipairs(npcs or {}) do ok = Npc(nid, only) and ok end
+				for _, o in ipairs(quest.ObjectiveData or {}) do
+					if o.Type == "monster" and o.Id then ok = Npc(o.Id) and ok end
+				end
+			end
+		end
+	end
+	return ok
+end
+
+-- the whole guide, a few steps per tick (hundreds of lookups); names the game is still loading are retried
+local scan
+local function Scan()
+	local guide = rxp.currentGuide
+	if not guide or not guide.steps then return end
+	if scan then scan:Cancel() end
+	local i, pending, rounds = 1, {}, 0
+	scan = C_Timer.NewTicker(0.1, function(self)
+		local n = 0
+		while i <= #guide.steps and n < 15 do
+			local okStep, ok = pcall(Step, guide.steps[i])
+			if okStep and not ok then pending[#pending + 1] = i end
+			i, n = i + 1, n + 1
+		end
+		if i > #guide.steps then
+			R.pending = #pending
+			if R.dirty then
+				list, R.dirty = ns.RxpPairs(map), false
+				rxp.updateStepText = true -- redraw with the new names
+			end
+			rounds = rounds + 1
+			if #pending == 0 or rounds > 10 then self:Cancel(); scan = nil; return end
+			-- another pass over the steps still waiting for names
+			local again = pending
+			pending, i = {}, 1
+			local steps = {}
+			for _, k in ipairs(again) do steps[#steps + 1] = guide.steps[k] end
+			guide = { steps = steps }
+		end
+	end)
+end
+
+local function Hook()
+	local ace = LibStub and LibStub("AceAddon-3.0", true)
+	rxp = ace and ace:GetAddon("RXPGuides", true)
+	if not rxp or type(rxp.ReplaceNpcIds) ~= "function" then R.status = "RestedXP not found"; return end
+	qdb = QuestieLoader and QuestieLoader.ImportModule and QuestieLoader:ImportModule("QuestieDB")
+	for en, loc in pairs(Words()) do Add(en, loc) end
+	list = ns.RxpPairs(map)
+	local original = rxp.ReplaceNpcIds
+	rxp.ReplaceNpcIds = function(text, ...)
+		local out = original(text, ...)
+		if type(out) == "string" and ns.On("rxp") and GetLocale() ~= "enUS" and GetLocale() ~= "enGB" then
+			local ok, t = pcall(ns.RxpReplace, out, list)
+			if ok then return t end
+		end
+		return out
+	end
+	if type(rxp.LoadGuide) == "function" then hooksecurefunc(rxp, "LoadGuide", function() C_Timer.After(1, Scan) end) end
+	R.status = "on" .. (qdb and "" or " (no Questie: NPC names stay English)")
+	C_Timer.After(2, Scan)
+end
+
+table.insert(ns.loginHooks, function()
+	C_Timer.After(3, function() -- after RestedXP has set itself up
+		local ok, err = pcall(Hook)
+		if not ok then R.status = "error: " .. tostring(err) end
+	end)
+end)
+
+ns.slashCommands = ns.slashCommands or {}
+ns.slashCommands.rxp = function()
+	print(("Tinker's Belt RestedXP: %s, on=%s, quests %d, NPCs %d, names %d, steps waiting %d"):format(R.status,
+		tostring(ns.On("rxp")), R.quests, R.npcs, #list, R.pending))
+end

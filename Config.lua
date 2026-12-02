@@ -310,6 +310,13 @@ local function BuildTotemsPage(parent)
 	P:Finish()
 end
 
+local function BuildRxpPage(parent)
+	local P = T.Page(parent)
+	P:Card(Loc["RestedXP guides"])
+	P:Note(Loc["Quest, NPC and mob names come from the game, so they match your client. NPC names need Questie. Tips written as sentences stay English. Turn off RXP_RussianCompanion: two translators mix their text. /tb rxp shows the status."])
+	return P
+end
+
 local function BuildLockboxPage(parent)
 	local P = T.Page(parent)
 	P:Card(Loc["How it works"])
@@ -939,6 +946,8 @@ local GROUPS = {
 			desc = "When bags are full: the cheapest stacks, click to delete.",
 			toggle = { function() return ns.db.cleaner and ns.db.cleaner.enabled end,
 				function(v) if ns.db.cleaner then ns.db.cleaner.enabled = v; if ns.BagCleaner then ns.BagCleaner.Update() end end end } },
+		{ name = "RestedXP guides", build = BuildRxpPage, icon = ICON .. "INV_Misc_Book_11",
+			desc = "RestedXP guides in your game's language: quests, NPCs and mobs.", toggle = Switch("rxp") },
 		{ name = "Auto Restock", build = BuildRestockPage, icon = ICON .. "INV_Misc_Bag_10",
 			desc = "Buy reagents and supplies automatically at vendors.",
 			toggle = { function() return ns.db.restock.enabled end, function(v) ns.db.restock.enabled = v end } },

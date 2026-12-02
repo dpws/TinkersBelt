@@ -2,7 +2,7 @@
 -- in tables that are translated where shown). Run from the repo root: luajit docs/locale/build-keys.lua
 local files = { "Allies.lua", "AlliesList.lua", "BagCleaner.lua", "BagSlots.lua", "BarSwitch.lua", "Buffs.lua",
 	"Combo.lua", "Config.lua", "Core.lua", "Lockbox.lua", "Macros.lua", "Mana.lua", "Minimap.lua", "Nearby.lua",
-	"Notify.lua", "Opener.lua", "PoisonStock.lua", "Poisons.lua", "Profiles.lua", "Pvp.lua", "Restock.lua",
+	"Notify.lua", "Opener.lua", "PoisonStock.lua", "Poisons.lua", "Profiles.lua", "Pvp.lua", "Restock.lua", "RestedXP.lua",
 	"RogueTimers.lua", "Theme.lua", "Totems.lua" }
 local keys = {}
 local function add(lit)
