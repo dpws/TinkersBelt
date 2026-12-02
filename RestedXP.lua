@@ -35,6 +35,22 @@ function ns.RxpPairs(map)
 	return pairs_
 end
 
+-- every run of 1-5 words in text (colour codes, icons and links removed, punctuation trimmed): the candidates
+-- looked up in the place-name table
+function ns.RxpSpans(text)
+	text = text:gsub("|T.-|t", " "):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h", ""):gsub("|h", "")
+	local words, spans = {}, {}
+	for w in text:gmatch("%S+") do words[#words + 1] = (w:gsub("^[%(%[\"]+", ""):gsub("[%.,:;!%?%)%]\"]+$", "")) end
+	for i = 1, #words do
+		local span = words[i]
+		for j = i, math.min(i + 4, #words) do
+			if j > i then span = span .. " " .. words[j] end
+			if span ~= "" then spans[#spans + 1] = span end
+		end
+	end
+	return spans
+end
+
 if not CreateFrame then return end -- offline test stops here
 
 local R = { pending = 0, quests = 0, npcs = 0, status = "not started", waiting = {} }
@@ -69,6 +85,21 @@ local function NpcName(id)
 	if npcDB then
 		local loc, en = npcDB.Get(id, "name"), npcDB.GetRaw(id, "name")
 		if type(loc) == "string" and loc ~= en then return loc end
+	end
+end
+local zones -- English place name -> name in your language (all zones and subzones)
+local function BuildZones()
+	local l10n = QuestieLoader and QuestieLoader.ImportModule and QuestieLoader:ImportModule("l10n")
+	local lookup = l10n and l10n.zoneLookup
+	if type(lookup) ~= "table" or not (C_Map and C_Map.GetAreaInfo) then return end
+	zones = {}
+	for _, areas in pairs(lookup) do
+		if type(areas) == "table" then
+			for areaId, en in pairs(areas) do
+				local loc = type(en) == "string" and C_Map.GetAreaInfo(areaId)
+				if loc and loc ~= "" and loc ~= en then zones[en] = loc end
+			end
+		end
 	end
 end
 local function EnglishName(id) return npcDB and npcDB.GetRaw(id, "name") end
@@ -140,6 +171,17 @@ local function Step(step)
 	local targets = {}
 	for _, e in ipairs(step.elements or {}) do
 		for _, n in ipairs(e.targets or {}) do targets[#targets + 1] = n end
+	end
+	if zones then -- place names in the step's lines ("Set your Hearthstone to Booty Bay")
+		for _, e in ipairs(step.elements or {}) do
+			for _, t in ipairs({ e.text, e.rawtext, step.text }) do
+				if type(t) == "string" then
+					for _, span in ipairs(ns.RxpSpans(t)) do
+						if zones[span] then Add(span, zones[span]) end
+					end
+				end
+			end
+		end
 	end
 	if npcDB then
 		for _, e in ipairs(step.elements or {}) do
@@ -229,6 +271,7 @@ local function Hook()
 		npcDB = db
 		BuildEnglish()
 	end
+	pcall(BuildZones)
 	for en, loc in pairs(Words()) do Add(en, loc) end
 	list = ns.RxpPairs(map)
 	local original = rxp.ReplaceNpcIds

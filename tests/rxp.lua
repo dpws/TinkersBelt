@@ -24,4 +24,10 @@ check("after an icon", R("|Tinterface/chatbubble:20|tTalk to |cff00ff25Kor|r"), 
 check("after a colour end", R("|cffffffff|rTurn in X"), "|cffffffff|rСдайте X")
 check("longest first", ns.RxpPairs({ a = "1", abc = "2" })[1][1], "abc")
 
+local spans = {}
+for _, sp in ipairs(ns.RxpSpans("|Tbag:20|tSet your Hearthstone to |cffffffffBooty Bay|r.")) do spans[sp] = true end
+check("place name found in a line", spans["Booty Bay"], true)
+check("punctuation trimmed", spans["Bay"], true)
+check("five words at most", spans["Set your Hearthstone to Booty Bay"], nil)
+
 print("rxp: " .. passed .. " passed")
