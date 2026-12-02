@@ -81,14 +81,29 @@ local function Refresh()
 	local now = GetTime()
 	local items = ns.NearbySorted(list, now, s.timeout)
 	header:SetText((Loc["Nearby enemies  |cff8c96a3%d|r"]):format(#items))
+	local function Right(e)
+		local score = ns.adb.pvp[e.guid]
+		return (score and (ns.PvpScoreText(score) .. "  ") or "") .. (Loc["%ds"]):format(now - e.seen)
+	end
+	-- rows are clickable (target): the game freezes them in combat, so only their timers move then
+	if InCombatLockdown() then
+		for _, row in ipairs(rows) do
+			local e = row:IsShown() and row.guid and list[row.guid]
+			if e then row.right:SetText(Right(e)) end
+		end
+		return
+	end
 	for i, row in ipairs(rows) do
 		local e = items[i]
+		row.guid = e and e.guid
+		row.entry = e
 		if e then
 			local color = e.class and RAID_CLASS_COLORS[e.class]
-			local score = ns.adb.pvp[e.guid]
 			row.left:SetText(ns.LevelText(e.level) .. " " .. (e.name or "?"))
 			if color then row.left:SetTextColor(color.r, color.g, color.b) else row.left:SetTextColor(1, 1, 1) end
-			row.right:SetText((score and (ns.PvpScoreText(score) .. "  ") or "") .. (Loc["%ds"]):format(now - e.seen))
+			row.right:SetText(Right(e))
+			-- by full name: the game won't target a nameplate unit from an addon button
+			row:SetAttribute("macrotext1", "/targetexact " .. (e.name or ""))
 		end
 		row:SetShown(e ~= nil)
 	end
@@ -114,12 +129,27 @@ table.insert(ns.loginHooks, function()
 	x:SetPoint("CENTER")
 	x:SetText("x")
 	close:SetScript("OnClick", function()
+		if InCombatLockdown() then return end -- holds clickable rows: can't hide in combat
 		s.enabled = false
 		frame:Hide()
 	end)
 	rows = {}
 	for i = 1, MAX_ROWS do
-		local row = CreateFrame("Frame", nil, frame)
+		local row = CreateFrame("Button", nil, frame, "SecureActionButtonTemplate")
+		row:RegisterForClicks("AnyUp")
+		row:SetAttribute("useOnKeyDown", false)
+		row:SetAttribute("type1", "macro")
+		local hl = row:CreateTexture(nil, "HIGHLIGHT")
+		hl:SetAllPoints()
+		hl:SetColorTexture(1, 1, 1, 0.06)
+		row:SetScript("OnEnter", function(self)
+			if not self.entry then return end
+			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+			GameTooltip:AddLine(self.entry.name or "?")
+			GameTooltip:AddLine(Loc["Left-click: target"], 1, 1, 1)
+			GameTooltip:Show()
+		end)
+		row:SetScript("OnLeave", GameTooltip_Hide)
 		row:SetSize(WIDTH - 16, ROW_H)
 		row:SetPoint("TOPLEFT", 8, -28 - (i - 1) * (ROW_H + 2))
 		T.Rounded(row, T.row, 4, "BACKGROUND", 0)
