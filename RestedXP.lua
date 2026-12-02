@@ -80,6 +80,38 @@ local function Words()
 		["Travel to"] = Loc["Travel to"] }
 end
 
+-- the guides' most common phrases (counted over all guides), translated as whole pieces
+local function Phrases()
+	return {
+		["Train your class spells"] = Loc["Train your class spells"],
+		["Loot them for their"] = Loc["Loot them for their"],
+		["Loot him for his"] = Loc["Loot him for his"],
+		["Loot her for her"] = Loc["Loot her for her"],
+		["Loot it for the"] = Loc["Loot it for the"],
+		["Loot them for"] = Loc["Loot them for"],
+		["from him"] = Loc["from him"],
+		["from her"] = Loc["from her"],
+		["if they're up"] = Loc["if they're up"],
+		["Be careful as"] = Loc["Be careful as"],
+		["Die and respawn at the"] = Loc["Die and respawn at the"],
+		["on the ground"] = Loc["on the ground"],
+		["Travel toward"] = Loc["Travel toward"],
+		["Grind to"] = Loc["Grind to"],
+		["Hearth to"] = Loc["Hearth to"],
+		["Return to"] = Loc["Return to"],
+		["Click the"] = Loc["Click the"],
+		["Use the"] = Loc["Use the"],
+		["Open the"] = Loc["Open the"],
+		["Throw away the"] = Loc["Throw away the"],
+		["Vendor Trash"] = Loc["Vendor Trash"],
+		["flight path"] = Loc["flight path"],
+		["Head to"] = Loc["Head to"],
+		["Hold onto any"] = Loc["Hold onto any"],
+		["you find"] = Loc["you find"],
+		["Trade or sell duplicates"] = Loc["Trade or sell duplicates"],
+	}
+end
+
 local function Secret(v) return issecretvalue and issecretvalue(v) end
 local function Add(en, loc)
 	if type(en) ~= "string" or type(loc) ~= "string" or Secret(loc) or en == "" or loc == "" or en == loc then return end
@@ -362,7 +394,14 @@ local function Hook()
 		BuildIndex(idb, function(index) englishItems = index end)
 	end
 	pcall(BuildZones)
-	for en, loc in pairs(Words()) do Add(en, loc) end
+	-- RestedXP's own translation of a word wins (same wording as the rest of its window)
+	local rl = LibStub("AceLocale-3.0", true)
+	rl = rl and rl:GetLocale("RXPGuides", true)
+	for en, loc in pairs(Words()) do
+		local own = rl and ((type(rawget(rl, "words")) == "table" and rl.words[en]) or rawget(rl, en) or rawget(rl, en .. " "))
+		Add(en, type(own) == "string" and own:gsub("%s+$", "") or loc)
+	end
+	for en, loc in pairs(Phrases()) do Add(en, loc) end
 	list = ns.RxpPairs(map)
 	local original = rxp.ReplaceNpcIds
 	rxp.ReplaceNpcIds = function(text, ...)
