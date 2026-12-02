@@ -29,7 +29,10 @@ end
 
 if not CreateFrame then return end -- offline test stops here
 
+-- looks like the Nearby Allies list: rounded rows, title with the count, x to close, height follows the rows
 local MAX_ROWS = 10
+local ROW_H, WIDTH = 22, 250
+local T = ns.Theme
 local list = {}
 local frame, header, rows
 local myFaction
@@ -69,21 +72,20 @@ local function Refresh()
 	end
 	local now = GetTime()
 	local items = ns.NearbySorted(list, now, s.timeout)
-	header:SetText((Loc["Nearby enemies (%d)"]):format(#items))
+	header:SetText((Loc["Nearby enemies  |cff8c96a3%d|r"]):format(#items))
 	for i, row in ipairs(rows) do
 		local e = items[i]
 		if e then
 			local color = e.class and RAID_CLASS_COLORS[e.class]
-			local name = color and ("|c%s%s|r"):format(color.colorStr, e.name or "?") or (e.name or "?")
 			local lvl = (e.level and e.level > 0) and e.level or "??"
 			local score = ns.adb.pvp[e.guid]
-			row.left:SetText(("%s  %s"):format(lvl, name))
+			row.left:SetText((Loc["|cff8c96a3%s|r %s"]):format(lvl, e.name or "?"))
+			if color then row.left:SetTextColor(color.r, color.g, color.b) else row.left:SetTextColor(1, 1, 1) end
 			row.right:SetText((score and (ns.PvpScoreText(score) .. "  ") or "") .. (Loc["%ds"]):format(now - e.seen))
-		else
-			row.left:SetText("")
-			row.right:SetText("")
 		end
+		row:SetShown(e ~= nil)
 	end
+	frame:SetHeight(32 + math.max(math.min(#items, MAX_ROWS), 1) * (ROW_H + 2))
 	frame:SetShown(s.enabled and ((#items > 0 and not IsInInstance()) or ns.unlocked))
 end
 ns.RefreshNearby = Refresh
@@ -92,20 +94,36 @@ table.insert(ns.loginHooks, function()
 	myFaction = UnitFactionGroup("player")
 	local s = Settings()
 	frame = CreateFrame("Frame", "DpwsNearbyFrame", UIParent)
-	frame:SetSize(260, 20 + MAX_ROWS * 16)
+	frame:SetSize(WIDTH, 60)
 	frame:SetMovable(true)
 	frame:SetClampedToScreen(true)
-	ns.Theme.Box(frame, { 0.047, 0.054, 0.066, 0.88 }, ns.Theme.border, 8)
-	header = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-	header:SetTextColor(unpack(ns.Theme.gold))
-	header:SetPoint("TOPLEFT", 6, -4)
+	T.Box(frame, { 0.047, 0.054, 0.066, 0.92 }, T.border, 8)
+	header = T.Text(frame, "semibold", 12, T.gold)
+	header:SetPoint("TOPLEFT", 10, -8)
+	local close = CreateFrame("Button", nil, frame)
+	close:SetSize(18, 18)
+	close:SetPoint("TOPRIGHT", -6, -5)
+	local x = T.Text(close, "semibold", 12, T.muted)
+	x:SetPoint("CENTER")
+	x:SetText("x")
+	close:SetScript("OnClick", function()
+		s.enabled = false
+		frame:Hide()
+	end)
 	rows = {}
 	for i = 1, MAX_ROWS do
-		local row = {}
-		row.left = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-		row.left:SetPoint("TOPLEFT", 6, -6 - i * 16)
-		row.right = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-		row.right:SetPoint("TOPRIGHT", -6, -6 - i * 16)
+		local row = CreateFrame("Frame", nil, frame)
+		row:SetSize(WIDTH - 16, ROW_H)
+		row:SetPoint("TOPLEFT", 8, -28 - (i - 1) * (ROW_H + 2))
+		T.Rounded(row, T.row, 4, "BACKGROUND", 0)
+		row.left = T.Text(row, "medium", 12)
+		row.left:SetPoint("LEFT", 6, 0)
+		row.left:SetWidth(WIDTH - 110)
+		row.left:SetWordWrap(false)
+		row.left:SetJustifyH("LEFT")
+		row.right = T.Text(row, "regular", 11, T.muted)
+		row.right:SetPoint("RIGHT", -6, 0)
+		row:Hide()
 		rows[i] = row
 	end
 	if s.pos then

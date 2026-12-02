@@ -230,7 +230,7 @@
 "Nearby allies  |cff8c96a3%d|r"
 "Nearby allies  |cff8c96a3(paused in combat)|r"
 "Nearby allies list"
-"Nearby enemies (%d)"
+"Nearby enemies  |cff8c96a3%d|r"
 "Nearby players"
 "Never forget a buff: on you, your group, and beside party frames."
 "No %s on %s!"
