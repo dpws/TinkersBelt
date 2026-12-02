@@ -435,6 +435,7 @@
 "Totem timers, kill alerts, totem sets and Lightning Shield charges."
 "Totems"
 "Tranquilizing Shot: mouseover enemy, else target."
+"Travel to"
 "Turn in"
 "Uncommon (green)"
 "Unlock panels"

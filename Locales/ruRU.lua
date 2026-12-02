@@ -507,3 +507,4 @@ L["Set your Hearthstone to"] = "Привяжите камень возвраще
 L["RestedXP guides"] = "Гайды RestedXP"
 L["RestedXP guides in your game's language: quests, NPCs and mobs."] = "Гайды RestedXP на языке игры: задания, НПС и противники."
 L["Quest, NPC and mob names come from the game, so they match your client. NPC names need Questie. Tips written as sentences stay English. Turn off RXP_RussianCompanion: two translators mix their text. /tb rxp shows the status."] = "Названия заданий, НПС и противников берутся из игры, поэтому совпадают с вашим клиентом. Для имён НПС нужен Questie. Советы, написанные фразами, остаются на английском. Отключите RXP_RussianCompanion: два переводчика смешивают текст. /tb rxp показывает состояние."
+L["Travel to"] = "Отправляйтесь в"

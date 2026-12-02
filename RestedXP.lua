@@ -63,7 +63,8 @@ local done = {} -- quest/npc ids already translated: "q123" / "n456"
 local function Words()
 	return { ["Talk to"] = Loc["Talk to"], ["Accept"] = Loc["Accept"], ["Turn in"] = Loc["Turn in"], ["Kill"] = Loc["Kill"],
 		["Loot"] = Loc["Loot"], ["Buy"] = Loc["Buy"], ["Complete"] = Loc["Complete"], ["Fly to"] = Loc["Fly to"],
-		["Set your Hearthstone to"] = Loc["Set your Hearthstone to"] }
+		["Set your Hearthstone to"] = Loc["Set your Hearthstone to"],
+		["Travel to"] = Loc["Travel to"] }
 end
 
 local function Secret(v) return issecretvalue and issecretvalue(v) end
@@ -127,26 +128,27 @@ local function Npc(id, fallbackEn)
 	return true
 end
 
--- every quest in one step, and the NPCs that give, take or are killed for them
--- any NPC the guide names (.target / .mob lines, coloured names in the text), by Questie's name index:
--- innkeepers, flight masters, vendors... (not only quest NPCs). false while the game is still loading the name
-local english -- English NPC name -> { ids }, built once in the background
-local function BuildEnglish()
-	local ids, i, index = npcDB.GetAllIds(), 1, {}
+-- English name -> { ids } for one of Questie's tables (NPCs, items), built once in the background
+local english, englishItems
+local function BuildIndex(db, finished)
+	local ids, i, index = db.GetAllIds(), 1, {}
 	C_Timer.NewTicker(0.05, function(self)
 		local stop = math.min(i + 2999, #ids)
 		for k = i, stop do
 			local id = ids[k]
-			local name = npcDB.GetRaw(id, "name")
+			local name = db.GetRaw(id, "name")
 			if type(name) == "string" then
 				local bucket = index[name]
 				if bucket then bucket[#bucket + 1] = id else index[name] = { id } end
 			end
 		end
 		i = stop + 1
-		if i > #ids then self:Cancel(); english = index end
+		if i > #ids then self:Cancel(); finished(index) end
 	end)
 end
+
+-- any NPC the guide names: innkeepers, flight masters, vendors... (not only quest NPCs).
+-- false while the game is still loading the name
 local function NpcByName(name)
 	if type(name) ~= "string" or name == "" or map[name] or done["N" .. name] then return true end
 	if not english then return false end -- index still building: next pass
@@ -166,34 +168,85 @@ local function NpcByName(name)
 	return false
 end
 
+local itemDB -- LibQuestieDB.Item
+-- an item's name in your language: the game's (asked for when missing), else Questie's translation
+local function ItemName(id)
+	local n = C_Item.GetItemNameByID and C_Item.GetItemNameByID(id)
+	if n and n ~= "" then return n end
+	if C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
+	if itemDB then
+		local loc, en = itemDB.Get(id, "name"), itemDB.GetRaw(id, "name")
+		if type(loc) == "string" and loc ~= en then return loc end
+	end
+end
+local function ItemById(id, en)
+	local loc = ItemName(id)
+	if not loc then R.waiting[en or ("item " .. id)] = id; return false end
+	Add(en, loc)
+	if itemDB then Add(itemDB.GetRaw(id, "name"), loc) end
+	return true
+end
+-- an item by its English name; the guide often writes plurals ("[Greater Healing Potions]")
+local function ItemByName(name)
+	if type(name) ~= "string" or name == "" or map[name] or done["I" .. name] then return true end
+	if not englishItems then return false end
+	for _, cand in ipairs({ name, (name:gsub("ies$", "y")), (name:gsub("es$", "")), (name:gsub("s$", "")) }) do
+		local ids = englishItems[cand]
+		if ids and ids[1] then
+			if not ItemById(ids[1], name) then return false end
+			done["I" .. name] = true
+			R.waiting[name] = nil
+			return true
+		end
+	end
+	done["I" .. name] = true -- not an item Questie knows
+	return true
+end
+
+-- a run of words that could be a name: starts with a capital, every word capitalised except of/the/and
+local SMALL = { of = true, the = true, ["and"] = true }
+local function Capital(span)
+	if not span:find("^%u") then return false end
+	for w in span:gmatch("%S+") do
+		if not (w:find("^%u") or SMALL[w]) then return false end
+	end
+	return true
+end
+
+-- every quest in one step, and the NPCs that give, take or are killed for them; names of NPCs, items and places
 local function Step(step)
-	local ok = true
+	local ok = not ((npcDB and not english) or (itemDB and not englishItems)) -- indexes still building: again later
 	local targets = {}
 	for _, e in ipairs(step.elements or {}) do
 		for _, n in ipairs(e.targets or {}) do targets[#targets + 1] = n end
 	end
-	if zones then -- place names in the step's lines ("Set your Hearthstone to Booty Bay")
-		for _, e in ipairs(step.elements or {}) do
-			for _, t in ipairs({ e.text, e.rawtext, step.text }) do
-				if type(t) == "string" then
-					for _, span in ipairs(ns.RxpSpans(t)) do
-						if zones[span] then Add(span, zones[span]) end
-					end
-				end
+	for _, e in ipairs(step.elements or {}) do
+		-- items with an ID in the line (.collect / .buy / .destroy): the bracketed English name is that item
+		if type(e.id) == "number" and (e.tag == "collect" or e.tag == "buy" or e.tag == "destroy") then
+			local bracket
+			for _, t in ipairs({ e.text, e.rawtext }) do
+				if type(t) == "string" then bracket = bracket or t:match("%[([^%]]+)%]") end
+			end
+			ok = ItemById(e.id, bracket) and ok
+		end
+		for _, field in ipairs({ "targets", "mobs", "unitlist" }) do
+			for _, n in ipairs(npcDB and type(e[field]) == "table" and e[field] or {}) do
+				if type(n) == "string" then ok = NpcByName(n) and ok end
 			end
 		end
-	end
-	if npcDB then
-		for _, e in ipairs(step.elements or {}) do
-			for _, field in ipairs({ "targets", "mobs", "unitlist" }) do
-				for _, n in ipairs(type(e[field]) == "table" and e[field] or {}) do
-					if type(n) == "string" then ok = NpcByName(n) and ok end
-				end
-			end
-			for _, t in ipairs({ e.text, e.rawtext, step.text }) do
-				if type(t) == "string" then
+		for _, t in ipairs({ e.text, e.rawtext, step.text }) do
+			if type(t) == "string" then
+				if npcDB then
 					for n in t:gmatch("|c%x%x%x%x%x%x%x%x([^|]+)|r") do ok = NpcByName(n) and ok end
 					for n in t:gmatch("|cRXP_%u+_([^|]+)|r") do ok = NpcByName(n) and ok end
+				end
+				for n in t:gmatch("%[([^%]]+)%]") do ok = ItemByName(n) and ok end
+				for _, span in ipairs(ns.RxpSpans(t)) do
+					if zones and zones[span] then Add(span, zones[span]) end
+					if Capital(span) then
+						if english and english[span] then ok = NpcByName(span) and ok end
+						if englishItems and englishItems[span] then ok = ItemByName(span) and ok end
+					end
 				end
 			end
 		end
@@ -269,7 +322,12 @@ local function Hook()
 	local db = LibQuestieDB and LibQuestieDB.Npc
 	if db and type(db.GetRaw) == "function" and type(db.Get) == "function" and type(db.GetAllIds) == "function" then
 		npcDB = db
-		BuildEnglish()
+		BuildIndex(db, function(index) english = index end)
+	end
+	local idb = LibQuestieDB and LibQuestieDB.Item
+	if idb and type(idb.GetRaw) == "function" and type(idb.Get) == "function" and type(idb.GetAllIds) == "function" then
+		itemDB = idb
+		BuildIndex(idb, function(index) englishItems = index end)
 	end
 	pcall(BuildZones)
 	for en, loc in pairs(Words()) do Add(en, loc) end
@@ -303,7 +361,7 @@ end)
 ns.slashCommands = ns.slashCommands or {}
 ns.slashCommands.rxp = function()
 	print(("Tinker's Belt RestedXP: %s, on=%s, quests %d, NPCs %d, names %d, steps waiting %d, NPC index %s"):format(R.status,
-		tostring(ns.On("rxp")), R.quests, R.npcs, #list, R.pending, english and "ready" or (npcDB and "building" or "no Questie")))
+		tostring(ns.On("rxp")), R.quests, R.npcs, #list, R.pending, (english and englishItems) and "ready" or (npcDB and "building" or "no Questie")))
 	local w = {}
 	for name, id in pairs(R.waiting) do w[#w + 1] = ("%s (%s)"):format(name, tostring(id)) end
 	if #w > 0 then print("  waiting for the game: " .. table.concat(w, ", ")) end
