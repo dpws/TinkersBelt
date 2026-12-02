@@ -87,11 +87,45 @@ local function Npc(id, fallbackEn)
 end
 
 -- every quest in one step, and the NPCs that give, take or are killed for them
+-- any NPC the guide names (.target / .mob lines, coloured names in the text), by Questie's name index:
+-- innkeepers, flight masters, vendors... (not only quest NPCs). false while the game is still loading the name
+local npcIndex -- LibQuestieDB.Npc, when it has the name index
+local function NpcByName(name)
+	if type(name) ~= "string" or name == "" or map[name] or done["N" .. name] then return true end
+	local ids = npcIndex.IdsByName(name)
+	if not ids or not ids[1] then done["N" .. name] = true; return true end -- not an NPC (quest name, tip...)
+	for _, nid in ipairs(ids) do
+		local loc = NpcName(nid)
+		if loc then
+			Add(name, loc)
+			done["N" .. name] = true
+			R.npcs = R.npcs + 1
+			return true
+		end
+	end
+	return false
+end
+
 local function Step(step)
 	local ok = true
 	local targets = {}
 	for _, e in ipairs(step.elements or {}) do
 		for _, n in ipairs(e.targets or {}) do targets[#targets + 1] = n end
+	end
+	if npcIndex then
+		for _, e in ipairs(step.elements or {}) do
+			for _, field in ipairs({ "targets", "mobs", "unitlist" }) do
+				for _, n in ipairs(type(e[field]) == "table" and e[field] or {}) do
+					if type(n) == "string" then ok = NpcByName(n) and ok end
+				end
+			end
+			for _, t in ipairs({ e.text, e.rawtext, step.text }) do
+				if type(t) == "string" then
+					for n in t:gmatch("|c%x%x%x%x%x%x%x%x([^|]+)|r") do ok = NpcByName(n) and ok end
+					for n in t:gmatch("|cRXP_%u+_([^|]+)|r") do ok = NpcByName(n) and ok end
+				end
+			end
+		end
 	end
 	for _, e in ipairs(step.elements or {}) do
 		local id = e.questId
@@ -164,6 +198,12 @@ local function Hook()
 	rxp = ace and ace:GetAddon("RXPGuides", true)
 	if not rxp or type(rxp.ReplaceNpcIds) ~= "function" then R.status = "RestedXP not found"; return end
 	qdb = QuestieLoader and QuestieLoader.ImportModule and QuestieLoader:ImportModule("QuestieDB")
+	local npcDB = LibQuestieDB and LibQuestieDB.Npc
+	if npcDB and type(npcDB.IdsByName) == "function" then
+		npcIndex = npcDB
+		-- build the name -> id index in the background (thousands of NPCs) before the first scan needs it
+		if type(npcDB.BuildNameIndexAsync) == "function" then pcall(npcDB.BuildNameIndexAsync, 500) end
+	end
 	for en, loc in pairs(Words()) do Add(en, loc) end
 	list = ns.RxpPairs(map)
 	local original = rxp.ReplaceNpcIds
