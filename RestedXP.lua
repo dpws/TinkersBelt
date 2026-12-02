@@ -61,7 +61,17 @@ local function QuestTitle(id)
 	if (not t or t == "") and C_QuestLog.RequestLoadQuestByID then C_QuestLog.RequestLoadQuestByID(id) end
 	return t ~= "" and t or nil
 end
-local function NpcName(id) return rxp.GetNpcName and rxp.GetNpcName(id) end
+local npcDB -- LibQuestieDB.Npc (Questie's database): Get = translated name, GetRaw = English
+-- an NPC's name in your language: the game's, else Questie's translation (the game only knows NPCs it has sent)
+local function NpcName(id)
+	local n = rxp.GetNpcName and rxp.GetNpcName(id)
+	if n then return n end
+	if npcDB then
+		local loc, en = npcDB.Get(id, "name"), npcDB.GetRaw(id, "name")
+		if type(loc) == "string" and loc ~= en then return loc end
+	end
+end
+local function EnglishName(id) return npcDB and npcDB.GetRaw(id, "name") end
 
 -- English name of the quest from the guide's own line ("Accept Goblin Sponsorship")
 local function GuideQuestName(text)
@@ -78,7 +88,7 @@ local function Npc(id, fallbackEn)
 	if done["n" .. id] then return true end
 	local loc = NpcName(id)
 	if not loc then return false end
-	local en = qdb and qdb.QueryNPCSingle and qdb.QueryNPCSingle(id, "name")
+	local en = EnglishName(id)
 	if type(en) ~= "string" or en == loc then en = fallbackEn end
 	Add(en, loc)
 	done["n" .. id] = true
@@ -89,10 +99,27 @@ end
 -- every quest in one step, and the NPCs that give, take or are killed for them
 -- any NPC the guide names (.target / .mob lines, coloured names in the text), by Questie's name index:
 -- innkeepers, flight masters, vendors... (not only quest NPCs). false while the game is still loading the name
-local npcIndex -- LibQuestieDB.Npc, when it has the name index
+local english -- English NPC name -> { ids }, built once in the background
+local function BuildEnglish()
+	local ids, i, index = npcDB.GetAllIds(), 1, {}
+	C_Timer.NewTicker(0.05, function(self)
+		local stop = math.min(i + 2999, #ids)
+		for k = i, stop do
+			local id = ids[k]
+			local name = npcDB.GetRaw(id, "name")
+			if type(name) == "string" then
+				local bucket = index[name]
+				if bucket then bucket[#bucket + 1] = id else index[name] = { id } end
+			end
+		end
+		i = stop + 1
+		if i > #ids then self:Cancel(); english = index end
+	end)
+end
 local function NpcByName(name)
 	if type(name) ~= "string" or name == "" or map[name] or done["N" .. name] then return true end
-	local ids = npcIndex.IdsByName(name)
+	if not english then return false end -- index still building: next pass
+	local ids = english[name]
 	if not ids or not ids[1] then done["N" .. name] = true; return true end -- not an NPC (quest name, tip...)
 	for _, nid in ipairs(ids) do
 		local loc = NpcName(nid)
@@ -114,7 +141,7 @@ local function Step(step)
 	for _, e in ipairs(step.elements or {}) do
 		for _, n in ipairs(e.targets or {}) do targets[#targets + 1] = n end
 	end
-	if npcIndex then
+	if npcDB then
 		for _, e in ipairs(step.elements or {}) do
 			for _, field in ipairs({ "targets", "mobs", "unitlist" }) do
 				for _, n in ipairs(type(e[field]) == "table" and e[field] or {}) do
@@ -197,11 +224,10 @@ local function Hook()
 	rxp = ace and ace:GetAddon("RXPGuides", true)
 	if not rxp or type(rxp.ReplaceNpcIds) ~= "function" then R.status = "RestedXP not found"; return end
 	qdb = QuestieLoader and QuestieLoader.ImportModule and QuestieLoader:ImportModule("QuestieDB")
-	local npcDB = LibQuestieDB and LibQuestieDB.Npc
-	if npcDB and type(npcDB.IdsByName) == "function" then
-		npcIndex = npcDB
-		-- build the name -> id index in the background (thousands of NPCs) before the first scan needs it
-		if type(npcDB.BuildNameIndexAsync) == "function" then pcall(npcDB.BuildNameIndexAsync, 500) end
+	local db = LibQuestieDB and LibQuestieDB.Npc
+	if db and type(db.GetRaw) == "function" and type(db.Get) == "function" and type(db.GetAllIds) == "function" then
+		npcDB = db
+		BuildEnglish()
 	end
 	for en, loc in pairs(Words()) do Add(en, loc) end
 	list = ns.RxpPairs(map)
@@ -233,8 +259,8 @@ end)
 
 ns.slashCommands = ns.slashCommands or {}
 ns.slashCommands.rxp = function()
-	print(("Tinker's Belt RestedXP: %s, on=%s, quests %d, NPCs %d, names %d, steps waiting %d"):format(R.status,
-		tostring(ns.On("rxp")), R.quests, R.npcs, #list, R.pending))
+	print(("Tinker's Belt RestedXP: %s, on=%s, quests %d, NPCs %d, names %d, steps waiting %d, NPC index %s"):format(R.status,
+		tostring(ns.On("rxp")), R.quests, R.npcs, #list, R.pending, english and "ready" or (npcDB and "building" or "no Questie")))
 	local w = {}
 	for name, id in pairs(R.waiting) do w[#w + 1] = ("%s (%s)"):format(name, tostring(id)) end
 	if #w > 0 then print("  waiting for the game: " .. table.concat(w, ", ")) end
